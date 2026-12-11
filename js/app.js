@@ -418,6 +418,25 @@ function finish() {
   $('result').classList.remove('hidden');
 }
 $('again').onclick = () => startSession(mode);
+// 键帽上的字随系统：Mac 是 Return 的 ↩，Windows 是 Enter 的 ↵，其余才写 Enter。
+(function labelAgainKey() {
+  const p = navigator.platform || '';
+  const ua = navigator.userAgent || '';
+  const mac = /Mac|iPhone|iPad|iPod/.test(p) || /Mac OS/.test(ua);
+  const win = /Win/.test(p) || /Windows/.test(ua);
+  const el = $('againKey');
+  el.textContent = mac ? '↩' : win ? '↵' : 'Enter';
+  el.classList.toggle('symbol', mac || win);
+})();
+// 结算层还停在输入框焦点上。Enter 不是练习码，用来接着开下一轮，免去摸鼠标。
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  if ($('view-practice').classList.contains('hidden')) return;
+  if ($('result').classList.contains('hidden')) return;
+  if (e.target === $('again')) return; // 按钮自身获得焦点时走原生 click，避免开两轮
+  e.preventDefault();
+  startSession(mode);
+});
 
 function trackWrongWord() {
   const it = current();
