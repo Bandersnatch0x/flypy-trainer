@@ -577,20 +577,24 @@ h2 { font-size: 1.12rem; font-weight: 600; margin: 28px 0 12px; color: var(--bon
 }
 .chk:hover { color: #fff; }
 .chk input[type="radio"],
+.kbalign-opt input[type="radio"],
 .chk input[type="checkbox"] {
   appearance: none; -webkit-appearance: none;
   width: 17px; height: 17px; border: 1.5px solid var(--ash-muted);
   background: var(--surface); cursor: pointer; position: relative; outline: none;
   transition: all 0.15s var(--ease);
 }
-.chk input[type="radio"] { border-radius: 50%; }
+.chk input[type="radio"],
+.kbalign-opt input[type="radio"] { border-radius: 50%; }
 .chk input[type="checkbox"] { border-radius: 5px; }
 .chk input[type="radio"]:checked,
+.kbalign-opt input[type="radio"]:checked,
 .chk input[type="checkbox"]:checked {
   border-color: var(--cinnabar); background: var(--cinnabar);
   box-shadow: 0 0 6px var(--cinnabar-glow);
 }
-.chk input[type="radio"]:checked::after {
+.chk input[type="radio"]:checked::after,
+.kbalign-opt input[type="radio"]:checked::after {
   content: ""; position: absolute; inset: 4px;
   background: var(--ink); border-radius: 50%;
 }
@@ -599,6 +603,42 @@ h2 { font-size: 1.12rem; font-weight: 600; margin: 28px 0 12px; color: var(--bon
   color: var(--ink); font-size: 12px; font-weight: 800;
   display: flex; align-items: center; justify-content: center;
 }
+.kbalign {
+  margin-top: 4px; padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.kbalign-name {
+  padding: 8px 6px 0; color: var(--bone); font-size: 0.94rem;
+}
+.kbalign-opt {
+  display: grid; grid-template-columns: 17px 4.5em max-content;
+  align-items: center; column-gap: 10px;
+  padding: 6px 6px; min-height: 44px; cursor: pointer;
+  color: var(--bone); font-size: 0.94rem;
+  transition: color 0.12s var(--ease);
+}
+.kbalign-opt:hover { color: #fff; }
+.kbfig {
+  --k: 16px; --g: 3px;
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  width: max-content;
+}
+.kbfig-row { display: flex; gap: var(--g); }
+.kbfig-row > span {
+  width: var(--k); height: var(--k); border-radius: 4px;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--mono); font-size: 9px; font-weight: 600; color: transparent;
+  background: linear-gradient(180deg, #1f1f27 0%, #16161c 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom-width: 2px; border-bottom-color: rgba(0, 0, 0, 0.55);
+}
+.kbfig-row > span.f { color: var(--bamboo); border-color: rgba(127, 169, 140, 0.7); }
+.kbfig-row > span.v { color: var(--cinnabar); border-color: rgba(217, 108, 79, 0.75); }
+.kbfig.physical { align-items: flex-start; }
+.kbfig.physical .kbfig-row:nth-child(2) { padding-left: calc(0.25 * (var(--k) + var(--g))); }
+.kbfig.physical .kbfig-row:nth-child(3) { padding-left: calc(0.75 * (var(--k) + var(--g))); }
+.kbfig.split { align-items: flex-start; }
+.kbfig.split .kbfig-row > span:nth-child(5) { margin-right: calc(1.5 * var(--k) - var(--g)); }
 .setgroup.danger {
   border-color: rgba(196, 87, 78, 0.35);
   background: linear-gradient(180deg, rgba(196, 87, 78, 0.04) 0%, var(--surface-card) 100%);
@@ -658,6 +698,52 @@ h2 { font-size: 1.12rem; font-weight: 600; margin: 28px 0 12px; color: var(--bon
 
 /* v4 #12（T3-D3）：键宽 <28px 隐角标保主字母；键图 title/详情提供兜底。 */
 .key .ym.compact-hidden { display: none; }
+
+/* 键盘图「对齐实物」：等宽键 + ANSI 行错位（--stagger 由脚本按行写入）。
+   行内用 padding 而不是 margin，错位算进行宽，整图仍能居中且不把最下一行挤出容器。
+   窄屏覆盖弹性拉伸，否则各行键宽不同，上下键对不齐。 */
+.kb.physical, .kbmap.physical {
+  --kb-key: 48px;
+  --kb-gap: 6px;
+  align-items: flex-start;
+  width: max-content;
+  max-width: 100%;
+}
+.kbmap.physical {
+  display: flex; flex-direction: column; gap: 6px;
+  margin-left: auto; margin-right: auto;
+}
+.kb.physical:not(.kbmini) .kbrow,
+.kbmap.physical .kbrow {
+  width: max-content;
+  gap: var(--kb-gap);
+  padding-left: calc(var(--stagger, 0) * (var(--kb-key) + var(--kb-gap)));
+}
+.kb.physical:not(.kbmini) .key,
+.kbmap.physical .key {
+  width: var(--kb-key);
+  flex: 0 0 var(--kb-key);
+  min-width: 0;
+}
+.kb.physical:not(.kbmini) .kbrow.space,
+.kbmap.physical .kbrow.space {
+  width: max-content;
+  padding-left: 0;
+  margin-left: auto;
+  margin-right: auto;
+  justify-content: center;
+}
+.kb.physical .kbrow.space .key, .kbmap.physical .kbrow.space .key {
+  flex: 0 0 auto;
+  width: calc(6.25 * var(--kb-key));
+}
+.kb.split .key.splitgap, .kbmap.split .key.splitgap {
+  margin-right: calc(1.5 * var(--kb-key) - var(--kb-gap));
+}
+@media (max-width: 768px) {
+  .kb.physical:not(.kbmini) .key,
+  .kbmap.physical .key { height: 46px; }
+}
 
 /* ---- V2 组件 ---- */
 .toast {

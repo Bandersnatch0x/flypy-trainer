@@ -49,29 +49,127 @@ function route() {
   if (target === 'import') renderImport();
   if (target === 'settings') loadSettingsUI();
   if (target === 'schemes') renderSchemeLibrary($('schemelib'), libEnv);
+  requestAnimationFrame(() => {
+    fitPhysicalKeyboards();
+    for (const container of qsa('.kb:not(.kbmini), .kbmap')) syncCompactKeyLabels(container);
+  });
 }
 addEventListener('hashchange', route);
 
 // ================= 键盘图（随方案 layout 重建）=================
 let keyEls = {};
 
+function kbAlignMode() {
+  const v = store.getSettings().kbAlign;
+  return v === 'physical' || v === 'split' ? v : 'center';
+}
+
+function paintKbFigs() {
+  for (const fig of qsa('.kbfig')) {
+    fig.replaceChildren(...[10, 9, 7].map((n, row) => {
+      const line = document.createElement('span');
+      line.className = 'kbfig-row';
+      for (let i = 0; i < n; i++) {
+        const key = document.createElement('span');
+        if (row === 1 && i === 3) { key.className = 'f'; key.textContent = 'F'; }
+        else if (row === 2 && i === 3) { key.className = 'v'; key.textContent = 'V'; }
+        line.appendChild(key);
+      }
+      return line;
+    }));
+  }
+}
+
+// ANSI 字母行错位，单位是「一键 + 间隙」。
+// 有数字行时以数字行为 0：Q +0.5、A +0.75、Z +1.25（Tab / Caps / 左 Shift 的宽度差）。
+// 三行图不画数字行，改以 Q 行为 0：A +0.25、Z +0.75，V 落在 F 右下方约半键。
+function rowStaggers(letterRows) {
+  const withDigit = /^\d/.test(letterRows[0] || '');
+  const steps = withDigit ? [0, 0.5, 0.75, 1.25] : [0, 0.25, 0.75];
+  return letterRows.map((_, i) => steps[Math.min(i, steps.length - 1)]);
+}
+
+// 分体在第 5 键后切开：左手 QWERT / ASDFG / ZXCVB，右手 YUIOP / HJKL / NM。
+const SPLIT_AT = 4;
+const SPLIT_HOLE = 1.5; // 左右手空档，按键宽的倍数（不含键间隙）
+
+function layoutRows(ROWS, extraKeys, mode) {
+  const shaped = mode === 'physical' || mode === 'split';
+  const letter = [...ROWS];
+  const extras = [...extraKeys];
+  if (shaped) {
+    const semi = extras.indexOf(';');
+    if (semi >= 0) {
+      const home = /^\d/.test(letter[0] || '') ? 2 : 1;
+      if (letter[home] != null && !letter[home].includes(';')) letter[home] += ';';
+      extras.splice(semi, 1);
+    }
+  }
+  // 分体常见的是直列：每列上下对齐，不再套 ANSI 行错位。
+  const staggers = mode === 'physical' ? rowStaggers(letter) : letter.map(() => 0);
+  const rows = letter.map((keys, i) => ({
+    keys, stagger: staggers[i], space: false,
+    splitAt: mode === 'split' && [...keys].length > SPLIT_AT + 1 ? SPLIT_AT : -1,
+  }));
+  if (extras.length) rows.push({ keys: extras.join(''), stagger: 0, space: extras.length === 1 && extras[0] === ' ', splitAt: -1 });
+  return rows;
+}
+
+function fitPhysicalKeyboard(container) {
+  if (!container.classList.contains('physical')) return;
+  const parent = container.parentElement;
+  if (!parent || parent.clientWidth < 40) return;
+  const gap = matchMedia('(max-width: 768px)').matches ? 4 : 6;
+  container.style.setProperty('--kb-gap', gap + 'px');
+  const cs = getComputedStyle(container);
+  const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+  const borderX = (parseFloat(cs.borderLeftWidth) || 0) + (parseFloat(cs.borderRightWidth) || 0);
+  const avail = parent.clientWidth - padX - borderX;
+  let key = 48;
+  for (const row of container.querySelectorAll('.kbrow:not(.space)')) {
+    const n = row.children.length;
+    const st = parseFloat(row.style.getPropertyValue('--stagger')) || 0;
+    const hole = row.querySelector('.splitgap') ? SPLIT_HOLE : 0;
+    // 空档的可见宽度 = hole 个键宽；margin 扣掉已有的键间隙。
+    const fit = (avail - (st + n - 1 - (hole ? 1 : 0)) * gap) / (st + n + hole);
+    if (fit < key) key = fit;
+  }
+  key = Math.min(48, key);
+  if (key > 8) container.style.setProperty('--kb-key', `${Math.floor(key * 100) / 100}px`);
+}
+
+function fitPhysicalKeyboards() {
+  for (const container of qsa('.kb.physical, .kbmap.physical')) fitPhysicalKeyboard(container);
+}
+
 function buildKeyboard(container, { heat = false, map = false, onKey = null, preview = false } = {}, schemeArg) {
   container.innerHTML = '';
   const els = {};
   const sc = schemeArg || scheme;
   const { ROWS, extraKeys, keyLabel, specialOf } = sc.layout;
-  const rows = [...ROWS];
-  if (extraKeys.length) rows.push(extraKeys.join(''));
-  container.classList.toggle('wide', rows.some(r => r.length > 10)); // 41 键大千：弹性键宽（T4-Q5）
+  const mode = container.classList.contains('kbmini') ? 'center' : kbAlignMode();
+  const shaped = mode === 'physical' || mode === 'split';
+  const rows = layoutRows(ROWS, extraKeys, mode);
+  container.classList.toggle('wide', rows.some(r => r.keys.length > 10)); // 41 键大千：弹性键宽（T4-Q5）
+  container.classList.toggle('physical', shaped);
+  container.classList.toggle('split', mode === 'split');
+  if (!shaped) {
+    container.style.removeProperty('--kb-key');
+    container.style.removeProperty('--kb-gap');
+  }
   for (const row of rows) {
     const r = document.createElement('div');
-    r.className = 'kbrow';
-    for (const ch of row) {
+    r.className = 'kbrow' + (row.space ? ' space' : '');
+    if (shaped) r.style.setProperty('--stagger', String(row.stagger));
+    let keyIndex = 0;
+    for (const ch of row.keys) {
       const lab = keyLabel(ch);
       const spec = specialOf(ch);
       const d = document.createElement('div');
       d.className = 'key' + (spec ? ' special' : '');
       d.dataset.key = ch;
+      if (keyIndex === row.splitAt) d.classList.add('splitgap');
+      keyIndex += 1;
       d.innerHTML = `<span class="sm">${esc(lab.main)}</span><span class="ym">${esc(lab.sub)}</span>`;
       // 练习/预览/认知图同源：有 keyLabel.title 即挂（五笔字根全列截断后 title 保全量）；
       // 音码无 title 时仅认知图走原声韵兜底，练习键盘不加空 title。
@@ -83,6 +181,7 @@ function buildKeyboard(container, { heat = false, map = false, onKey = null, pre
     }
     container.appendChild(r);
   }
+  if (shaped) fitPhysicalKeyboard(container);
   if (!preview) syncCompactKeyLabels(container);
   if (heat) {
     container.classList.add('heat');
@@ -112,6 +211,7 @@ function syncCompactKeyLabels(container) {
 }
 
 addEventListener('resize', () => {
+  fitPhysicalKeyboards();
   for (const container of qsa('.kb:not(.kbmini), .kbmap')) syncCompactKeyLabels(container);
 });
 keyEls = buildKeyboard($('kb'));
@@ -1227,7 +1327,18 @@ function loadSettingsUI() {
   $('setSound').checked = !!s.sound;
   $('setSchemeNow').textContent = `${scheme.name} · ${scheme.paradigm === 'shape' ? '形码' : '音码'}`;
   qsa('input[name="hintSet"]').forEach(r => { r.checked = r.value === s.hintLevel; });
+  const kbAlign = kbAlignMode();
+  qsa('input[name="kbAlign"]').forEach(r => { r.checked = r.value === kbAlign; });
 }
+$('kbAlignGroup').addEventListener('change', (e) => {
+  if (e.target.name !== 'kbAlign') return;
+  const s = store.getSettings();
+  s.kbAlign = e.target.value === 'physical' || e.target.value === 'split' ? e.target.value : 'center';
+  store.setSettings(s);
+  rebuildKb();
+  if (!$('view-course').classList.contains('hidden')) renderCourse();
+  if (!$('view-stats').classList.contains('hidden')) renderStats();
+});
 for (const [id, key] of [['setPy', 'showPy'], ['setCode', 'showCode'], ['setHl', 'hlKeys'], ['setImpact', 'keyImpact'], ['setSound', 'sound']]) {
   $(id).addEventListener('change', (e) => {
     const s = store.getSettings();
@@ -1258,6 +1369,7 @@ document.title = `鹤练 · ${scheme.name}练习`;
 $('inbox').setAttribute('aria-label', `输入${scheme.name}编码`);
 qsa('input[name="hint"]').forEach(r => { r.checked = r.value === hintLevel; });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+paintKbFigs();
 buildConfusButtons();
 applyModeBar();
 renderHelpBlock();

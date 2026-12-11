@@ -662,6 +662,42 @@ const mapFit = await pm.evaluate(() => {
   return { rowsIn: rows.length > 0 && rows.every(r => { const b = r.getBoundingClientRect(); return b.left >= -0.5 && b.right <= innerWidth + 0.5; }), minH: Math.min(...keys.map(k => k.getBoundingClientRect().height)) };
 });
 check('375px 课程键盘不溢出且键高 ≥44', mapFit.rowsIn && mapFit.minH >= 44);
+
+// 22. 键盘布局：标准 / 分体式过同一套窄屏门禁（键数、高亮、不溢出、键高 ≥44）
+async function setKbAlign(page, mode, scheme) {
+  await page.evaluate(({ mode, scheme }) => {
+    const raw = JSON.parse(localStorage.getItem('flypy.v1.settings') || '{"v":1,"data":{}}');
+    raw.v = 1;
+    raw.data = raw.data || {};
+    raw.data.kbAlign = mode;
+    if (scheme) raw.data.scheme = scheme;
+    localStorage.setItem('flypy.v1.settings', JSON.stringify(raw));
+  }, { mode, scheme });
+}
+for (const [mode, label] of [['physical', '标准'], ['split', '分体式']]) {
+  await pm.setViewportSize({ width: 375, height: 667 });
+  await setKbAlign(pm, mode, 'flypy');
+  await pm.reload({ waitUntil: 'networkidle' });
+  await pm.goto(BASE + '/#/practice', { waitUntil: 'networkidle' });
+  check(`${label} 375px 键数 26`, await pm.locator('#kb .key').count().then(n => n === 26));
+  check(`${label} 375px ①高亮存在`, await pm.locator('#kb .key.smhi').count().then(n => n >= 1));
+  fit = await kbFit();
+  check(`${label} 375px 行不溢出`, fit.noScroll && fit.rowsIn);
+  check(`${label} 375px 键高 ≥44`, fit.minH >= 44);
+  await pm.setViewportSize({ width: 360, height: 667 });
+  await pm.goto(BASE + '/#/practice', { waitUntil: 'networkidle' });
+  fit = await kbFit();
+  check(`${label} 360px 行不溢出且键高 ≥44`, fit.noScroll && fit.rowsIn && fit.minH >= 44);
+  await setKbAlign(pm, mode, 'zhuyin');
+  await pm.setViewportSize({ width: 375, height: 667 });
+  await pm.reload({ waitUntil: 'networkidle' });
+  await pm.goto(BASE + '/#/practice', { waitUntil: 'networkidle' });
+  check(`${label} 375px 注音键数 42`, await pm.locator('#kb .key').count().then(n => n === 42));
+  fit = await kbFit();
+  check(`${label} 375px 注音不溢出且键高 ≥44`, fit.noScroll && fit.rowsIn && fit.minH >= 44);
+}
+await setKbAlign(pm, 'center', 'flypy');
+
 await pm.close();
 await ctxM.close();
 
