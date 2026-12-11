@@ -46,6 +46,11 @@ await page.locator('#inbox').fill('');
 for (const ch of code1) await page.locator('#inbox').press(ch);
 await page.waitForTimeout(250);
 check('进度 1/20', await page.locator('#sDone').innerText().then(t => t.startsWith('1/')));
+await page.evaluate(() => document.getElementById('result').classList.remove('hidden'));
+await page.keyboard.press('Enter');
+await page.waitForTimeout(200);
+check('结算时 Enter 再来一轮', await page.locator('#result').evaluate(el => el.classList.contains('hidden'))
+  && await page.locator('#sDone').innerText().then(t => t.startsWith('0/')));
 
 // 4. 提示层级：仅按键 → 拼音码隐藏、引导清空
 await page.click('input[name="hint"][value="keys"]');

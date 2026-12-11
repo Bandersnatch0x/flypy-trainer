@@ -374,6 +374,16 @@ h2 { font-size: 1.12rem; font-weight: 600; margin: 28px 0 12px; color: var(--bon
   background: linear-gradient(180deg, #eb846a 0%, #e07255 100%);
   box-shadow: 0 6px 18px rgba(217, 108, 79, 0.4);
 }
+.btn kbd {
+  font-family: var(--mono); font-size: 0.72rem; font-weight: 600; line-height: 1.4;
+  padding: 1px 6px; border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.35); background: rgba(0, 0, 0, 0.15);
+}
+.btn kbd.symbol {
+  font-family: var(--sans); font-size: 0.95rem; line-height: 1;
+  width: 1.7em; height: 1.45em; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+}
 .btn.ghost {
   background: transparent; border-color: var(--line); color: var(--ash); box-shadow: none;
 }
