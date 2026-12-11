@@ -43,7 +43,7 @@ const SRS_INTERVAL = { 1: 1, 2: 3, 3: 7 };
 const DAY = 86400000;
 
 export const store = {
-  getSettings: () => load('settings', { hintLevel: 'full', showPy: true, showCode: true, hlKeys: true, sound: false, scheme: 'flypy' }),
+  getSettings: () => load('settings', { hintLevel: 'full', showPy: true, showCode: true, hlKeys: true, sound: false, scheme: 'flypy', kbAlign: 'center' }),
   setSettings: (s) => save('settings', s),
 
   getLibs: () => load('libs', []),
